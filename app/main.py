@@ -4,6 +4,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
+from app.api.v1 import dashboard as dashboard_router
 from app.api.v1 import public as public_router
 from app.api.v1 import widgets as widgets_router
 from app.api.v1.health import router as health_router
@@ -76,6 +77,7 @@ def create_app() -> FastAPI:
     app.include_router(health_router, prefix="/api/v1")
     app.include_router(public_router.router)
     app.include_router(widgets_router.router)
+    app.include_router(dashboard_router.router)
 
     return app
 
