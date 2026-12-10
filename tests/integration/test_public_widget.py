@@ -497,7 +497,7 @@ class TestCORSConfiguration:
         allow_methods = response.headers.get("access-control-allow-methods", "")
         assert "GET" in allow_methods
         assert "OPTIONS" in allow_methods
-        assert "POST" not in allow_methods
+        assert "POST" in allow_methods
 
     async def test_options_preflight_for_public_config_allows_post(self, client, demo_widget):
         """Test that OPTIONS preflight for public config allows POST."""
