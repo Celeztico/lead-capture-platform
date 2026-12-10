@@ -483,12 +483,24 @@ class TestCORSConfiguration:
         )
         assert response.status_code == 400
 
-    async def test_public_endpoint_preflight_rejects_post(self, client, demo_widget):
-        """Test that the public widget CORS policy does not allow POST.
+    async def test_options_preflight_for_public_config_allows_get(self, client, demo_widget):
+        """Test that OPTIONS preflight for public config allows GET."""
+        response = await client.options(
+            f"/public/v1/widgets/{demo_widget.public_id}/config",
+            headers={
+                "Origin": self.ALLOWED,
+                "Access-Control-Request-Method": "GET",
+            },
+        )
+        assert response.status_code == 200
+        assert response.headers.get("access-control-allow-origin") == self.ALLOWED
+        allow_methods = response.headers.get("access-control-allow-methods", "")
+        assert "GET" in allow_methods
+        assert "OPTIONS" in allow_methods
+        assert "POST" not in allow_methods
 
-        Submissions (Phase 5) must not be enabled for arbitrary methods by
-        the config/script delivery CORS policy.
-        """
+    async def test_options_preflight_for_public_config_allows_post(self, client, demo_widget):
+        """Test that OPTIONS preflight for public config allows POST."""
         response = await client.options(
             f"/public/v1/widgets/{demo_widget.public_id}/config",
             headers={
@@ -496,4 +508,27 @@ class TestCORSConfiguration:
                 "Access-Control-Request-Method": "POST",
             },
         )
-        assert response.status_code == 400
+        assert response.status_code == 200
+        assert response.headers.get("access-control-allow-origin") == self.ALLOWED
+        allow_methods = response.headers.get("access-control-allow-methods", "")
+        assert "POST" in allow_methods
+        assert "GET" in allow_methods
+        assert "OPTIONS" in allow_methods
+
+    async def test_options_preflight_for_public_submission(self, client, demo_widget):
+        """Test CORS preflight for public submission endpoint."""
+        response = await client.options(
+            f"/public/v1/widgets/{demo_widget.public_id}/submissions",
+            headers={
+                "Origin": self.ALLOWED,
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "content-type, idempotency-key",
+            },
+        )
+        assert response.status_code == 200
+        assert response.headers.get("access-control-allow-origin") == self.ALLOWED
+        allow_methods = response.headers.get("access-control-allow-methods", "")
+        assert "POST" in allow_methods
+        allow_headers = response.headers.get("access-control-allow-headers", "")
+        assert "idempotency-key" in allow_headers.lower()
+        assert "content-type" in allow_headers.lower()

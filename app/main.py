@@ -62,8 +62,14 @@ def create_app() -> FastAPI:
         paths=("/public", "/widget"),
         allow_origins=widget_origins if widget_origins else ["*"],
         allow_credentials=False,
-        allow_methods=["GET", "OPTIONS"],
-        allow_headers=["Origin", "Accept", "Content-Type", "If-None-Match"],
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=[
+            "Origin",
+            "Accept",
+            "Content-Type",
+            "If-None-Match",
+            "Idempotency-Key",
+        ],
         expose_headers=["ETag", "Cache-Control"],
     )
 
