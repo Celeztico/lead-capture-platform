@@ -11,7 +11,7 @@ locally (ruff, mypy), actual output is recorded.
 | 1 | Dedicated public repository and clean Git history | PASSED | Git history at `git log --oneline --all`. All work committed on branch `dev1`; pushed to `origin/dev1`. |
 | 2 | Required `README.md`, `capstone.yaml`, `EVIDENCE.md`, `BUILDLOG.md`, `.env.example`, and `.gitignore` | PASSED | All files present in repository root. |
 | 3 | Layered architecture: HTTP, business logic, persistence separated | PASSED | `app/api/v1/` (HTTP routes), `app/services/` (business logic), `app/repositories/` (persistence). Clear dependency direction: routes → services → repositories → models. |
-| 4 | PostgreSQL persistence and migrations | PASSED (VM) | Alembic migration `a7793df63333` creates 7 tables. `alembic upgrade head` applies cleanly on VM. Verified `docker compose up -d` + `alembic upgrade head` + `python scripts/seed.py`. |
+| 4 | PostgreSQL persistence and migrations | PASSED (VM) | Alembic migration head `6f3e2a8b1c4d` (adds `client_ip` to submissions). `alembic upgrade head` applies cleanly on VM against the isolated `leadcapture_test` database. Verified `docker compose up -d` + `alembic upgrade head` + `python scripts/seed.py`. |
 | 5 | Authenticated widget CRUD | PASSED (VM) | `POST/GET/PATCH/DELETE /api/v1/widgets` all require `Authorization: Bearer <token>`. Missing/invalid token → `401`. Integration tests in `tests/integration/test_widgets.py`. |
 | 6 | Tenant isolation for widgets, submissions, analytics | PASSED (VM) | Cross-workspace users get `404` (not `403`) when accessing another workspace's resources. Server-side workspace scoping on every query. Tests: `TestCrossTenantIsolation` in `test_widgets.py`, `test_cannot_access_other_tenant_widgets` in `test_public_widget.py`. |
 | 7 | Embed snippet generated for each widget | PASSED (VM) | `GET /api/v1/widgets/{id}/embed` returns `snippet` HTML with `<script src>` and `script_url` pointing to `/widget/v1/widget.js`. Test: `test_get_embed_snippet`. |
@@ -19,7 +19,7 @@ locally (ruff, mypy), actual output is recorded.
 | 9 | Versioned widget JavaScript delivery | PASSED (VM) | `GET /widget/v1/widget.js` served via `StaticFiles` from `app/static/widget/v1/widget.js`. Immutable, versioned path. |
 | 10 | Widget renders on a different origin | PASSED (VM) | CORS configured for `/public` and `/widget` paths. Demo page at `http://localhost:3000` loads widget from `http://localhost:8000`. Cross-origin CORS preflight works. |
 | 11 | CORS preflight works for intended public endpoints | PASSED (VM) | `OPTIONS /public/v1/widgets/{id}/config` and `OPTIONS /widget/v1/widget.js` return `200` with `Access-Control-Allow-Origin` matching the request origin. Narrow methods/headers only. |
-| 12 | Boundary validation + clean errors for malformed/oversized payloads | PASSED (VM) | `413` for oversized body (>1MB), `422` for invalid fields/unknown fields, `400` for malformed JSON. Clean JSON error envelope: `{"error": {"code": "...", "message": "..."}}`. No stack traces leaked. |
+| 12 | Boundary validation + clean errors for malformed/oversized payloads | PASSED (VM) | `413` for oversized body (>1MB), `422` for invalid fields/unknown fields, `400` for malformed JSON. Clean JSON error envelope: `{"detail": "..."}` (FastAPI default). No stack traces leaked. |
 | 13 | Valid submission stored against correct widget/workspace | PASSED (VM) | `POST /public/v1/widgets/{id}/submissions` → `201 Created` with `{"id": "...", "status": "accepted", "message": "..."}`. Persisted with correct `workspace_id` and `widget_id`. |
 | 14 | Rate limiting produces `429` under burst | PASSED (VM) | Per-IP limit 10/min, per-widget limit 30/min. Burst test: 11 requests → 10×`201` then 1×`429` with `Retry-After` header. |
 | 15 | Legitimate request succeeds after burst test | PASSED (VM) | After rate limit window slides, new requests succeed. Sliding window implementation with TTL-based expiry. |
@@ -61,7 +61,7 @@ The following test files require PostgreSQL and must be run on the designated Li
 - `tests/integration/test_dashboard.py` — dashboard listing, analytics
 - `tests/test_health.py` — health endpoints
 
-VM test results (from VM execution, 121 passed / 0 failed):
+VM test results (from VM execution, 142 passed / 0 failed):
 - All integration tests pass against PostgreSQL via Docker Compose
 - All unit tests pass against PostgreSQL via Docker Compose
 

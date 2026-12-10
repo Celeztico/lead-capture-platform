@@ -142,10 +142,10 @@ The API will be available at `http://localhost:8000`
 ### Run Tests
 
 ```bash
-# Unit tests (no database required)
+# Run all tests (requires running PostgreSQL)
 python -m pytest tests/ -v
 
-# Integration tests (requires running PostgreSQL)
+# Integration tests only (requires running PostgreSQL)
 docker compose up -d
 alembic upgrade head
 python -m pytest tests/ -v
