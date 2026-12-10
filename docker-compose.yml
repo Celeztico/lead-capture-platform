@@ -53,6 +53,7 @@ services:
       JWT_EXPIRE_MINUTES: 30
       APP_ENV: development
       DEBUG: "true"
+      PYTHONPATH: /app
     depends_on:
       db:
         condition: service_healthy
