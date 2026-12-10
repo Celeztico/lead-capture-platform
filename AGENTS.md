@@ -1,144 +1,314 @@
 # AGENTS.md — Lead-Capture Platform
 
-## 1. Purpose and priority
+## 1. Purpose and Engineering Principles
 
-This file defines the working rules for any AI coding agent or automated assistant working in this repository. Follow these rules before making code, configuration, documentation, environment, or infrastructure changes.
+This document defines the engineering standards and working guidelines for AI coding agents and automated assistants operating in this repository.
 
-**Highest-priority environment rule: do not install software or applications onto the user's physical/local system.** The user explicitly wants the current system left as-is. If a required application or runtime is missing from the current environment, report that fact and stop trying to install it. Do not work around this restriction by trying another package manager, installer, script, binary download, privileged command, or automatic setup process.
+All agents must follow these principles when modifying application code, configuration, documentation, tests, or infrastructure:
 
-If a repository-specific instruction conflicts with this rule, the no-install rule takes precedence.
+- Understand the existing architecture before making changes.
+- Prefer simple, maintainable, and well-tested solutions.
+- Follow established project conventions and avoid unnecessary refactoring.
+- Prioritize security, reliability, and data integrity.
+- Preserve existing functionality unless a change explicitly requires otherwise.
+- Validate changes using the tools and infrastructure available in the current environment.
+- Report completed work, test results, and limitations accurately.
 
-## 2. Mandatory no-install and environment-boundary policy
+These instructions take precedence over general coding preferences or assumptions.
 
-### 2.1 Never install missing applications
+## 2. Environment and Infrastructure Policy
 
-- Do **not** install, download for installation, enable, or configure a missing system application on the user's physical/local machine.
-- Do not run installation commands such as `apt install`, `apt-get install`, `dnf install`, `yum install`, `pacman -S`, `brew install`, Windows package-manager installs, `curl | sh`, or equivalent commands.
-- Do not use `sudo` or administrator privileges to install or enable software.
-- Do not install Docker Engine/Desktop, Docker Compose, PostgreSQL, database servers, Redis, Node.js, system services, or other applications onto the physical/local system.
-- Do not repeatedly retry an unavailable command or try alternate installation methods after discovering that the application is missing.
-- Do not silently substitute a different runtime or infrastructure setup that changes the user's machine.
-- Do not start a system-wide service or change system configuration merely to make a test pass.
-- Do not assume that a package listed in a project file is installed. Check what is available before relying on it.
+### 2.1 Preserve the Existing Development Environment
 
-Python dependencies inside an already-existing project virtual environment may be installed only when that is already part of the project's established workflow and does not install or modify system applications. If unsure whether an action changes the host system, do not perform it; explain the concern and ask first.
+Do not install, enable, or modify system-level applications on the user's physical/local machine.
 
-### 2.2 Stop, report, and wait when a prerequisite is missing
+This restriction includes Docker, PostgreSQL, Redis, Node.js, system runtimes, database servers, and other system-level development or infrastructure applications.
 
-When a required application or capability is unavailable:
+Do not bypass this restriction through alternative package managers, installation scripts, binary downloads, privileged commands, or automated setup processes.
 
-1. Check whether it is already available using a non-destructive command (for example, `command -v docker`, `docker --version`, or checking an existing virtual environment).
-2. If it is missing or unusable, **stop the affected task immediately**. Do not attempt to install it.
-3. Tell the user:
-   - which command/application is missing or unavailable;
-   - which test or task cannot be completed in the current environment;
-   - that no installation was attempted;
-   - what needs to be run on the designated Linux server VM, or what confirmation/access is needed to continue.
-4. Continue only with independent work that does not require the missing prerequisite and does not violate this policy. Clearly mark blocked checks as **NOT RUN / BLOCKED**, never as passed.
-5. Do not keep retrying the blocked operation unless the user provides new information or explicitly authorizes a different approach. Even with such authorization, do not install onto the physical/local system unless the user explicitly changes the no-install policy.
+Python dependencies may be installed inside an existing project virtual environment when this follows the established project workflow and does not modify the host system.
 
-Example: if Docker is not available locally, report that Docker-dependent tests are blocked and use the designated Linux server VM for them. Do not attempt to install Docker locally.
+### 2.2 Environment-Aware Execution
 
-### 2.3 The Linux server VM is the environment for infrastructure-dependent work
+Development environments differ between machines. Do not assume that a particular operating system, runtime, database server, container engine, or infrastructure service is available.
 
-The user has designated a Linux server virtual machine as the environment for infrastructure and testing that requires applications not present on the physical/local system.
+Before executing environment-dependent tasks:
 
-- Docker and the PostgreSQL Docker deployment are on the designated Linux server VM. Run Docker-dependent workflows and tests that require the Docker/PostgreSQL services there.
-- Any task requiring an application that is absent locally must be performed on the designated Linux server VM **if that application is available there and the required access is configured**.
-- This includes, as applicable, Docker Compose orchestration, PostgreSQL integration tests, container builds, service-to-service networking tests, and other infrastructure-dependent validation.
-- Do not claim to have run a command on the VM unless you actually have an authorized connection/tool and observed its result.
-- If the VM is not accessible from the current session, stop the infrastructure-dependent task and provide the exact command(s) or steps for the user to run on the VM. Do not install the missing application locally as a fallback.
-- Do not copy secrets, credentials, SSH private keys, production data, or other sensitive files to another environment. Use only approved access paths and existing environment configuration.
-- Keep the physical/local system and the Linux server VM distinct. A tool being available on one does not mean it is available on the other.
+1. Inspect the current repository configuration.
+2. Check whether the required tools and services are available.
+3. Identify the configured development and database environments.
+4. Use the existing environment when the required capabilities are available and authorized.
+5. Do not change system configuration or install missing applications to make a task executable.
 
-### 2.4 Non-destructive environment checks
+Prefer the environment already configured for the project rather than introducing alternative infrastructure.
 
-Before running tests or infrastructure commands, inspect the repository and check the relevant tool availability. Prefer read-only checks, for example:
+### 2.3 Remote and External Infrastructure
+
+Some development environments may rely on remote Linux servers, virtual machines, containers, or externally hosted services.
+
+When the project is configured to use such infrastructure:
+
+- Use the designated environment when authorized access is available.
+- Respect its existing configuration and connection strategy.
+- Do not assume remote infrastructure is accessible from every development session.
+- Do not claim to have executed commands remotely unless the execution was actually observed.
+- Never transfer secrets, private keys, credentials, or production data through unapproved mechanisms.
+
+If a required application or service is unavailable locally, check whether an existing authorized remote environment is configured for that purpose.
+
+If neither environment is available, stop the affected operation, report the blocker, and provide the commands needed to execute it in an appropriately configured environment.
+
+### 2.4 Environment Verification
+
+Check relevant tools before relying on them.
+
+Examples:
 
 ```bash
 command -v python
 python --version
+
 command -v pytest
+pytest --version
+
 command -v docker
 docker --version
-docker compose version
+
 command -v psql
 psql --version
 ```
 
-Only run a version command after confirming the command exists, or handle its absence without retrying installation. Do not run every check blindly if it could trigger side effects.
+Only check tools relevant to the current task. Do not assume that dependencies listed in project configuration are installed or that infrastructure services are running.
 
-## 3. Repository-first workflow
+## 3. Repository-First Development Workflow
 
-1. Inspect the repository structure and current Git status before changing files.
-2. Read this `AGENTS.md`, the README, the project plan, and relevant documents before implementing a feature.
-3. Inspect existing code, configuration, migrations, tests, and established conventions. Do not assume the repository is empty or that planned architecture is already implemented.
-4. Identify which work can be done in the current environment and which work depends on the Linux server VM.
-5. For non-trivial changes, state a short implementation plan and identify expected files and tests.
-6. Make the smallest coherent change that satisfies the requirement. Avoid unrelated refactors, generated-file churn, or speculative dependencies.
-7. Run only checks whose prerequisites are available. Report exact commands and results.
-8. Review the diff for correctness, security, accidental changes, secrets, and scope before finishing.
-9. Summarize what changed, what was tested, what was not run, and any remaining blockers.
+Follow this workflow before implementing non-trivial changes.
 
-Do not overwrite user changes or discard uncommitted work. Do not reset, clean, force-push, or perform destructive Git operations unless the user explicitly requests and confirms the specific action.
+### 3.1 Understand the Existing Project
 
-## 4. Project context and architecture
+Inspect:
 
-This project is a SaaS-style lead-capture platform with embeddable widgets. The intended stack includes Python, FastAPI, PostgreSQL, SQLAlchemy/Alembic, Docker Compose, pytest/HTTPX, and a browser-side JavaScript embed. Treat these as project goals, not proof that every dependency or service exists in every environment.
+1. Repository structure and current Git status.
+2. `README.md` and `AGENTS.md`.
+3. Project plans and relevant technical documentation.
+4. Existing application architecture and implementation.
+5. Configuration, dependencies, database models, and migrations.
+6. Existing tests and established coding conventions.
 
-The system is expected to support:
+Documentation describes intended behavior, not necessarily implemented functionality. Verify the actual implementation before relying on architectural assumptions.
 
-- authenticated widget management and workspace/tenant isolation;
-- public widget configuration and cross-origin form submissions;
-- validation, safe JSON errors, request-size limits, rate limiting, and spam prevention;
-- persistent submissions and dashboard queries/aggregates;
-- geolocation provider fallback;
-- optional email and webhook delivery with retries and failure handling;
-- database migrations, indexes, idempotency, and environment-based secrets.
+### 3.2 Plan Changes
 
-Read the current project documentation before changing any of these areas. Documentation may describe a target design; verify implementation in the code before claiming a feature exists.
+For non-trivial tasks:
 
-## 5. Security and reliability rules
+- Identify the problem and expected behavior.
+- Determine which existing components are affected.
+- Outline the implementation approach.
+- Identify relevant files and tests.
+- Identify any infrastructure or external dependencies required.
 
-- Enforce workspace/tenant ownership in server-side queries and service logic; never rely only on client-supplied IDs.
-- Keep secrets in environment configuration or approved secret storage. Never commit real credentials, tokens, private keys, or production data.
-- Validate and bound public input, request body size, pagination, and external-service timeouts.
-- Treat widget embed requests and public submission endpoints as untrusted.
-- Avoid server-side request forgery (SSRF) in webhook or URL-fetching functionality; validate destinations and block unsafe internal targets.
-- Keep core submission persistence independent from optional geolocation, email, and webhook failures where the design requires it.
-- Use bounded retries, idempotency, and observable failure states for asynchronous work.
-- Avoid logging personal data, secrets, full submitted form contents, or sensitive headers unnecessarily.
-- Add or update tests for security boundaries and failure cases when implementing related behavior.
+Avoid unnecessary complexity, speculative features, and unrelated changes.
 
-## 6. Dependencies and configuration
+### 3.3 Implementation Standards
 
-- Prefer existing dependencies and tools over adding new ones.
-- Before proposing a new dependency, explain why it is necessary and check whether the current stack already provides the required capability.
-- Do not add a dependency that requires a missing system application without clearly identifying that runtime prerequisite.
-- Never make project setup scripts automatically install system applications.
-- Keep `.env` files and secrets out of version control. Update example configuration with placeholders only.
-- Do not change the expected database host or connection strategy merely to make the code run in the current environment. Follow the documented environment split and the user's configuration.
+- Make the smallest coherent change that satisfies the requirement.
+- Reuse existing services, utilities, schemas, and dependencies where appropriate.
+- Follow existing naming, formatting, and architectural conventions.
+- Maintain clear separation of responsibilities.
+- Avoid duplicating business logic.
+- Preserve backward compatibility where practical.
+- Add or update tests when behavior changes.
+- Keep documentation aligned with material implementation changes.
 
-## 7. Testing policy
+### 3.4 Git and Existing Changes
 
-- Run fast, environment-independent tests locally when their prerequisites are available.
-- Run tests that require Docker, PostgreSQL, containers, or other missing applications on the designated Linux server VM.
-- Do not report a test as passing unless it was actually executed and passed.
-- For every blocked check, record the reason, such as `BLOCKED: Docker is not installed in the current environment; run this check on the Linux server VM`.
-- Distinguish unit tests, static checks, integration tests, and end-to-end tests in reports.
-- Never install an application to turn a blocked test into a passing test.
-- If a VM test cannot be executed because access is unavailable, provide the exact command and expected prerequisites for the user to run there.
+- Inspect Git status before modifying files.
+- Preserve existing uncommitted changes.
+- Do not overwrite user work.
+- Do not reset, clean, force-push, or perform destructive Git operations without explicit authorization.
+- Keep commits focused and descriptive when asked to commit changes.
 
-## 8. Documentation and completion report
+## 4. Project Context and Architecture
 
-Keep documentation aligned with the implementation. Update the relevant technical document when a material contract, schema, security rule, event, or operational workflow changes.
+This repository contains a SaaS-style lead-capture platform with embeddable widgets.
 
-At completion, report:
+The intended technology stack includes:
 
-- **Changed:** files and behavior changed.
-- **Tested:** exact commands run and their outcomes.
-- **Blocked / not run:** checks requiring unavailable tools or VM access.
-- **Environment actions:** explicitly confirm that no missing system application was installed.
-- **Follow-up:** any VM command, user decision, or prerequisite still needed.
+- Python and FastAPI.
+- PostgreSQL.
+- SQLAlchemy and Alembic.
+- Docker Compose.
+- pytest and HTTPX.
+- Browser-side JavaScript for widget embedding.
 
-Never claim that an application was installed, a service was started, a migration ran, or a test passed unless the observed execution supports that statement.
+Treat these as architectural goals and verify the current implementation before making assumptions about available functionality.
+
+### 4.1 Core System Capabilities
+
+The platform is expected to support:
+
+- Authentication and workspace management.
+- Multi-tenant data isolation.
+- Widget creation and configuration.
+- Public widget configuration endpoints.
+- Cross-origin form submissions.
+- Input validation and safe error responses.
+- Persistent submission storage.
+- Dashboard queries and analytics.
+- Geolocation provider fallback.
+- Optional email and webhook delivery.
+- Retry handling and failure tracking.
+- Database migrations, indexing, and idempotency.
+
+Maintain consistency with the existing architecture when implementing these capabilities.
+
+Do not introduce architectural changes without understanding their impact on existing components.
+
+## 5. Security and Reliability Standards
+
+Security and reliability must be considered part of every relevant implementation, especially for public endpoints and multi-tenant functionality.
+
+### 5.1 Authentication and Tenant Isolation
+
+- Enforce workspace ownership in server-side queries and service logic.
+- Never rely exclusively on client-supplied workspace, widget, or resource identifiers.
+- Prevent users from accessing resources belonging to other tenants.
+- Apply authorization checks consistently across relevant endpoints.
+
+### 5.2 Input Validation and Public Endpoints
+
+- Validate all untrusted input.
+- Apply appropriate request body size limits.
+- Bound pagination and query parameters.
+- Return safe and consistent error responses.
+- Apply appropriate rate limiting and spam prevention.
+- Validate CORS policies for public widget interactions.
+- Avoid exposing internal implementation details through API errors.
+
+### 5.3 External Integrations
+
+- Apply appropriate timeouts to external service requests.
+- Prevent SSRF in webhook and URL-fetching functionality.
+- Validate webhook destinations and block unsafe internal network targets.
+- Handle provider failures without unnecessarily interrupting core submission processing.
+- Use bounded retries and appropriate failure states.
+
+### 5.4 Data Integrity and Observability
+
+- Use database transactions where appropriate.
+- Maintain idempotency for operations that may be retried.
+- Avoid duplicate processing of submissions and webhook events.
+- Keep sensitive information out of application logs.
+- Never commit real credentials, tokens, private keys, or production data.
+- Use environment-based configuration for secrets and deployment-specific settings.
+
+## 6. Dependencies, Configuration, and Testing
+
+### 6.1 Dependency Management
+
+- Prefer existing dependencies over introducing new ones.
+- Check whether the existing stack already provides the required functionality before adding dependencies.
+- Explain the need for new dependencies when proposing architectural changes.
+- Identify any additional system-level prerequisites introduced by a proposed change.
+- Do not install missing system applications.
+- Keep environment-specific configuration outside source code.
+- Maintain `.env.example` with placeholders rather than real credentials.
+- Preserve the project's configured database hosts, connection strategies, and service dependencies.
+- Do not modify infrastructure configuration merely to accommodate limitations in the current environment.
+
+### 6.2 Testing Standards
+
+Tests should validate expected functionality and relevant failure scenarios.
+
+Prioritize:
+
+- Unit tests for business logic.
+- API tests for request validation and response behavior.
+- Integration tests for database operations.
+- Security tests for authentication and tenant isolation.
+- Failure-handling tests for external integrations.
+- End-to-end tests for important user workflows.
+
+Use the existing testing framework and project conventions.
+
+### 6.3 Environment-Aware Testing
+
+Run tests using the infrastructure and tools available in the configured development environment.
+
+Depending on the environment, this may include:
+
+- Local development tools and services.
+- Docker and Docker Compose.
+- Local or remote PostgreSQL instances.
+- Remote Linux servers or virtual machines.
+- Other configured external services.
+
+Do not assume that infrastructure must run locally or that a remote environment is always required.
+
+If a required prerequisite is unavailable:
+
+1. Do not attempt to install it.
+2. Identify which tests or operations are affected.
+3. Continue with independent tests where possible.
+4. Report blocked checks and their reasons.
+5. Provide the exact commands needed to run the blocked checks in an appropriately configured environment.
+
+Classify test results accurately:
+
+- **PASSED:** Executed successfully.
+- **FAILED:** Executed but encountered a failure.
+- **BLOCKED:** Could not execute because a prerequisite or environment was unavailable.
+- **NOT RUN:** Not executed because it was unnecessary or outside the task scope.
+
+Never report a blocked or unexecuted test as passed.
+
+## 7. Documentation and Completion Reporting
+
+### 7.1 Documentation
+
+Update relevant documentation when changes materially affect:
+
+- API contracts.
+- Database schemas or migrations.
+- Authentication or authorization.
+- Security requirements.
+- Application architecture.
+- Configuration and environment variables.
+- External integrations.
+- Deployment or operational procedures.
+
+Keep documentation accurate and consistent with the actual implementation.
+
+Avoid unnecessary documentation changes for minor internal modifications.
+
+### 7.2 Completion Report
+
+After completing a task, provide a concise summary appropriate to its scope.
+
+For non-trivial changes, include:
+
+**Changed**
+- Files modified or added.
+- Main functionality or behavior implemented.
+
+**Tested**
+- Exact commands executed.
+- Results of each relevant check.
+
+**Blocked / Not Run**
+- Tests or operations that could not be completed.
+- Reasons for any limitations.
+- Required VM commands or follow-up actions.
+
+**Environment**
+- Confirm that no missing system applications were installed.
+- Mention any environment changes relevant to the task.
+
+**Follow-up**
+- Remaining issues, prerequisites, or decisions requiring attention.
+
+Keep reports proportional to the complexity of the task. Do not claim that a test passed, a migration ran, a service started, or an infrastructure operation completed unless its execution was actually observed.
+
+---
+
+**General principle:** Make changes that are secure, maintainable, consistent with the existing architecture, and verifiable within the available development environment. Prioritize correctness over unnecessary complexity.
