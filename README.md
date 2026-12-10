@@ -232,11 +232,11 @@ The implementation roadmap will be maintained as the project evolves.
 
 - [x] Initialize the application and development environment (Phase 0)
 - [x] Design decisions and documentation alignment (Phase 1)
-- [ ] Add database persistence and migrations (Phase 2)
-- [ ] Implement widget management and public submission (Phases 3-5)
-- [ ] Add validation, security, and reliability controls (Phases 3-6)
-- [ ] Add asynchronous processing and integrations (Phase 6)
-- [ ] Add analytics, deployment, and operational checks (Phases 7-8)
+- [x] Add database persistence and migrations (Phase 2)
+- [x] Implement widget management and public submission (Phases 3-5)
+- [x] Add validation, security, and reliability controls (Phases 3-6)
+- [x] Add asynchronous processing and integrations (Phase 6)
+- [x] Add analytics, deployment, and operational checks (Phases 7-8)
 
 Reorder or refine these items as implementation priorities become clearer.
 

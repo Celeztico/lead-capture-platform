@@ -1,0 +1,80 @@
+# capstone.yaml — Lead-Capture Platform Internship Submission
+# Run/seed/test configuration and endpoint inventory for reviewers.
+
+project:
+  name: "Lead-Capture Platform"
+  description: "Configurable lead-capture platform with embeddable website widget"
+  internship: "FlyRank Backend Engineering Internship"
+  version: "0.1.0"
+
+run:
+  # Local development without Docker (requires PostgreSQL running locally)
+  install: "pip install -e '.[dev]'"
+  env: "cp .env.example .env  # then edit DATABASE_URL and SECRET_KEY"
+  migrate: "alembic upgrade head"
+  seed: "python scripts/seed.py"
+  server: "uvicorn app.main:app --reload --port 8000"
+  base_url: "http://localhost:8000"
+
+  # With Docker Compose (includes PostgreSQL)
+  docker_up: "docker compose up -d"
+  docker_down: "docker compose down"
+
+test:
+  unit: "python -m pytest tests/unit tests/test_health.py -v"
+  integration: "python -m pytest tests/integration -v"
+  all: "python -m pytest tests/ -v"
+  lint: "ruff check ."
+  type_check: "mypy app/"
+
+endpoints:
+  authenticated_owner:
+    - POST   /api/v1/widgets                    # Create widget
+    - GET    /api/v1/widgets                    # List workspace widgets
+    - GET    /api/v1/widgets/{widget_id}        # Get one widget
+    - PATCH  /api/v1/widgets/{widget_id}        # Update widget
+    - DELETE /api/v1/widgets/{widget_id}        # Delete widget
+    - GET    /api/v1/widgets/{widget_id}/embed  # Embed snippet
+    - GET    /api/v1/widgets/{widget_id}/submissions  # Widget submissions
+    - GET    /api/v1/submissions                # Workspace submissions
+    - GET    /api/v1/analytics/summary          # Workspace analytics
+  public_widget:
+    - GET   /public/v1/widgets/{public_id}/config          # Widget config
+    - POST  /public/v1/widgets/{public_id}/submissions     # Lead submission
+    - GET   /widget/v1/widget.js                           # Widget JavaScript asset
+  health:
+    - GET /api/v1/health/live   # Liveness probe
+    - GET /api/v1/health/ready  # Readiness probe (DB check)
+
+acceptance_checklist:
+  repository: true
+  readme: true
+  capstone_yaml: true
+  evidence_md: true
+  buildlog_md: true
+  env_example: true
+  gitignore: true
+  layered_architecture: true
+  postgresql_migrations: true
+  authenticated_widget_crud: true
+  tenant_isolation: true
+  embed_snippet: true
+  public_config_safe_fields: true
+  public_config_cache_headers: true
+  versioned_widget_js: true
+  cross_origin_widget: true
+  cors_preflight: true
+  boundary_validation: true
+  clean_json_errors: true
+  valid_submission_stored: true
+  rate_limiting_429: true
+  legitimate_after_burst: true
+  spam_control: true
+  geo_fallback_a_to_b: true
+  both_geo_down_stores: true
+  notification_failure_safe: true
+  background_job_retries: true
+  idempotency: true
+  secrets_not_committed: true
+  evidence_with_test_output: true
+  readme_setup_verified: true
