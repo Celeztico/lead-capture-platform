@@ -140,7 +140,9 @@ class SubmissionService:
         total = await self.submission_repo.count_for_workspace(
             workspace_id, widget_id, date_from, date_to
         )
-        by_widget = await self.submission_repo.get_widget_submission_counts(workspace_id)
+        by_widget = await self.submission_repo.get_widget_submission_counts(
+            workspace_id, widget_id, date_from, date_to
+        )
 
         # Provide default date range if not specified
         if date_from is None:
@@ -149,7 +151,9 @@ class SubmissionService:
             date_to = datetime.now(UTC)
 
         daily = await self.submission_repo.get_daily_counts(workspace_id, date_from, date_to)
-        countries = await self.submission_repo.get_country_breakdown(workspace_id)
+        countries = await self.submission_repo.get_country_breakdown(
+            workspace_id, date_from, date_to
+        )
 
         return {
             "workspace_id": str(workspace_id),

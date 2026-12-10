@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_workspace_id
@@ -14,6 +14,14 @@ from app.schemas import (
 from app.services.submission import SubmissionService
 
 router = APIRouter(prefix="/api/v1", tags=["dashboard"])
+
+
+def _validate_date_range(date_from: datetime | None, date_to: datetime | None) -> None:
+    if date_from is not None and date_to is not None and date_from > date_to:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="date_from must not be after date_to",
+        )
 
 
 @router.get(
@@ -30,6 +38,7 @@ async def list_widget_submissions(
     db: AsyncSession = Depends(get_db),
 ):
     """List submissions for a widget, scoped to the authenticated workspace."""
+    _validate_date_range(date_from, date_to)
     service = SubmissionService(db)
     submissions = await service.list_submissions(
         workspace_id=workspace_id,
@@ -39,10 +48,14 @@ async def list_widget_submissions(
         date_from=date_from,
         date_to=date_to,
     )
+    total = await service.submission_repo.count_for_workspace(
+        workspace_id, widget_id, date_from, date_to
+    )
     return SubmissionListResponse(
         items=[
             SubmissionItem.model_validate(s) for s in submissions
         ],
+        total=total,
         next_cursor=None,
     )
 
@@ -61,6 +74,7 @@ async def list_workspace_submissions(
     db: AsyncSession = Depends(get_db),
 ):
     """List submissions for the authenticated workspace."""
+    _validate_date_range(date_from, date_to)
     service = SubmissionService(db)
     submissions = await service.list_submissions(
         workspace_id=workspace_id,
@@ -70,10 +84,14 @@ async def list_workspace_submissions(
         date_from=date_from,
         date_to=date_to,
     )
+    total = await service.submission_repo.count_for_workspace(
+        workspace_id, widget_id, date_from, date_to
+    )
     return SubmissionListResponse(
         items=[
             SubmissionItem.model_validate(s) for s in submissions
         ],
+        total=total,
         next_cursor=None,
     )
 
@@ -94,6 +112,7 @@ async def get_analytics_summary(
     All data is scoped to the authenticated workspace. Analytics never
     aggregate across tenants.
     """
+    _validate_date_range(date_from, date_to)
     service = SubmissionService(db)
     summary = await service.get_analytics_summary(
         workspace_id=workspace_id,

@@ -25,9 +25,13 @@ class SubmissionItem(BaseModel):
     region: str | None = None
     city: str | None = None
 
+    class Config:
+        from_attributes = True
+
 
 class SubmissionListResponse(BaseModel):
     items: list[SubmissionItem]
+    total: int
     next_cursor: str | None = None
 
 

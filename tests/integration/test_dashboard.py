@@ -3,6 +3,7 @@
 Tests submission listing and analytics endpoints with tenant isolation.
 """
 
+import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -205,8 +206,9 @@ class TestDashboardSubmissionListing:
         token, user, workspace = demo_user_token
         now = datetime.now(UTC)
 
-        # Filter to last 2 days
-        date_from = now - timedelta(days=2)
+        # Filter to last 3 days (boundary-safe against sub-second clock drift
+        # between fixture creation and this test's now())
+        date_from = now - timedelta(days=3)
         date_to = now + timedelta(days=1)
 
         response = await client.get(
@@ -341,9 +343,7 @@ class TestDashboardAnalytics:
         )
         assert response.status_code == 200
         data = response.json()
-        # Only submissions from today (created_at=now)
-        assert data["total_submissions"] == 1  # Only the i=0 submission for each widget = 2
-        # Actually, i=0 for widget_a and i=0 for widget_b = 2 submissions today
+        # i=0 for widget_a and i=0 for widget_b = 2 submissions today
         assert data["total_submissions"] == 2
 
     async def test_analytics_requires_auth(self, client):
@@ -411,3 +411,181 @@ class TestDashboardAnalytics:
         assert data["by_widget"] == []
         assert data["daily"] == []
         assert data["by_country"] == []
+
+
+class TestDashboardListingRegression:
+    """Regression tests for listing totals, filters, and validation."""
+
+    async def test_list_includes_total_count(
+        self, client, demo_user_token, demo_widget, seeded_submissions
+    ):
+        """List response carries a total count matching the filtered set."""
+        token, user, workspace = demo_user_token
+
+        response = await client.get(
+            f"/api/v1/widgets/{demo_widget.id}/submissions",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 5
+        assert len(data["items"]) == 5
+
+    async def test_workspace_list_total_matches_item_count(
+        self, client, demo_user_token, demo_widget, seeded_submissions
+    ):
+        """Workspace-level total equals the number of returned items."""
+        token, user, workspace = demo_user_token
+
+        response = await client.get(
+            "/api/v1/submissions",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == len(data["items"]) == 8
+
+    async def test_list_total_respects_widget_and_date_filters(
+        self, client, demo_user_token, demo_widget, seeded_submissions
+    ):
+        """Total and items agree under widget + date-range filters."""
+        token, user, workspace = demo_user_token
+        now = datetime.now(UTC)
+
+        response = await client.get(
+            f"/api/v1/widgets/{demo_widget.id}/submissions",
+            headers={"Authorization": f"Bearer {token}"},
+            params={
+                "date_from": (now - timedelta(days=3)).isoformat(),
+                "date_to": (now + timedelta(days=1)).isoformat(),
+            },
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 3
+        assert len(data["items"]) == 3
+
+    async def test_invalid_limit_rejected(
+        self, client, demo_user_token, demo_widget
+    ):
+        """Out-of-range limits are rejected with 422."""
+        token, user, workspace = demo_user_token
+
+        for limit in (0, 101):
+            response = await client.get(
+                f"/api/v1/widgets/{demo_widget.id}/submissions",
+                headers={"Authorization": f"Bearer {token}"},
+                params={"limit": limit},
+            )
+            assert response.status_code == 422
+
+    async def test_inverted_date_range_rejected(
+        self, client, demo_user_token, demo_widget
+    ):
+        """date_from after date_to is rejected with 400 on all endpoints."""
+        token, user, workspace = demo_user_token
+        now = datetime.now(UTC)
+        params = {
+            "date_from": (now + timedelta(days=2)).isoformat(),
+            "date_to": (now + timedelta(days=1)).isoformat(),
+        }
+
+        for path in (
+            f"/api/v1/widgets/{demo_widget.id}/submissions",
+            "/api/v1/submissions",
+            "/api/v1/analytics/summary",
+        ):
+            response = await client.get(
+                path,
+                headers={"Authorization": f"Bearer {token}"},
+                params=params,
+            )
+            assert response.status_code == 400, path
+
+    async def test_unknown_widget_returns_empty(
+        self, client, demo_user_token
+    ):
+        """Submissions for an unknown widget return an empty page (no leak)."""
+        token, user, workspace = demo_user_token
+
+        response = await client.get(
+            f"/api/v1/widgets/{uuid.uuid4()}/submissions",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["items"] == []
+        assert data["total"] == 0
+
+    async def test_list_empty_workspace(self, client, demo_user_token):
+        """Listing an empty workspace returns an empty page with total 0."""
+        token, user, workspace = demo_user_token
+
+        response = await client.get(
+            "/api/v1/submissions",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["items"] == []
+        assert data["total"] == 0
+
+
+class TestAnalyticsFiltersRegression:
+    """Regression tests for analytics filters, including date ranges."""
+
+    async def test_analytics_widget_filter_respects_date_range(
+        self, client, demo_user_token, demo_widget, seeded_submissions
+    ):
+        """by_widget and total both honor widget_id and date-range filters."""
+        token, user, workspace = demo_user_token
+        now = datetime.now(UTC)
+
+        response = await client.get(
+            "/api/v1/analytics/summary",
+            headers={"Authorization": f"Bearer {token}"},
+            params={
+                "widget_id": str(demo_widget.id),
+                "date_from": (now - timedelta(days=3)).isoformat(),
+                "date_to": (now + timedelta(days=1)).isoformat(),
+            },
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total_submissions"] == 3
+        assert len(data["by_widget"]) == 1
+        assert data["by_widget"][0]["count"] == 3
+
+    async def test_analytics_country_breakdown_respects_date_range(
+        self, client, demo_user_token, demo_widget, seeded_submissions
+    ):
+        """by_country narrows with the date range (no cross-range leakage)."""
+        token, user, workspace = demo_user_token
+        now = datetime.now(UTC)
+
+        wide = await client.get(
+            "/api/v1/analytics/summary",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert wide.status_code == 200
+        wide_country = {
+            item["country_code"]: item["count"]
+            for item in wide.json()["by_country"]
+        }
+        assert wide_country == {"US": 5, "GB": 3}
+
+        # Only i=0 and i=1 submissions fall in the two-day window
+        narrow = await client.get(
+            "/api/v1/analytics/summary",
+            headers={"Authorization": f"Bearer {token}"},
+            params={
+                "date_from": (now - timedelta(days=2)).isoformat(),
+                "date_to": (now + timedelta(days=1)).isoformat(),
+            },
+        )
+        assert narrow.status_code == 200
+        narrow_country = {
+            item["country_code"]: item["count"]
+            for item in narrow.json()["by_country"]
+        }
+        assert narrow_country == {"US": 2, "GB": 2}

@@ -80,13 +80,24 @@ class SubmissionRepository:
         return result.scalar_one()
 
     async def get_widget_submission_counts(
-        self, workspace_id: UUID
+        self,
+        workspace_id: UUID,
+        widget_id: UUID | None = None,
+        date_from: datetime | None = None,
+        date_to: datetime | None = None,
     ) -> Sequence[tuple[UUID, int]]:
-        result = await self.session.execute(
+        query = (
             select(Submission.widget_id, func.count(Submission.id))
             .where(Submission.workspace_id == workspace_id)
             .group_by(Submission.widget_id)
         )
+        if widget_id:
+            query = query.where(Submission.widget_id == widget_id)
+        if date_from:
+            query = query.where(Submission.created_at >= date_from)
+        if date_to:
+            query = query.where(Submission.created_at <= date_to)
+        result = await self.session.execute(query)
         rows: Sequence[Row[tuple[UUID, int]]] = result.all()
         return [(row[0], row[1]) for row in rows]
 
@@ -112,16 +123,24 @@ class SubmissionRepository:
         rows: Sequence[Row[tuple[datetime, int]]] = result.all()
         return [(row[0], row[1]) for row in rows]
 
-    async def get_country_breakdown(self, workspace_id: UUID) -> Sequence[tuple[str, int]]:
-        result = await self.session.execute(
-            select(Submission.country_code, func.count(Submission.id))
-            .where(
-                Submission.workspace_id == workspace_id,
-                Submission.country_code.is_not(None),
-            )
-            .group_by(Submission.country_code)
-            .order_by(func.count(Submission.id).desc())
+    async def get_country_breakdown(
+        self,
+        workspace_id: UUID,
+        date_from: datetime | None = None,
+        date_to: datetime | None = None,
+    ) -> Sequence[tuple[str, int]]:
+        query = select(
+            Submission.country_code, func.count(Submission.id)
+        ).where(
+            Submission.workspace_id == workspace_id,
+            Submission.country_code.is_not(None),
         )
+        if date_from:
+            query = query.where(Submission.created_at >= date_from)
+        if date_to:
+            query = query.where(Submission.created_at <= date_to)
+        query = query.group_by(Submission.country_code).order_by(func.count(Submission.id).desc())
+        result = await self.session.execute(query)
         rows: Sequence[Row[tuple[str | None, int]]] = result.all()
         return [(row[0] or "", row[1]) for row in rows]
 
@@ -137,13 +156,12 @@ class SubmissionRepository:
         enrichment_status: str | None = None,
         notification_status: str | None = None,
     ) -> Submission | None:
-        submission = await self.get_by_id(submission_id, UUID("00000000-0000-0000-0000-000000000000"))
-        if not submission:
-            # Try without workspace_id for internal updates
-            result = await self.session.execute(
-                select(Submission).where(Submission.id == submission_id)
-            )
-            submission = result.scalar_one_or_none()
+        # Internal update: lookup by submission id only (workspace scoping is
+        # enforced at call time by the worker/outbox path).
+        result = await self.session.execute(
+            select(Submission).where(Submission.id == submission_id)
+        )
+        submission = result.scalar_one_or_none()
         if submission:
             if country_code is not None:
                 submission.country_code = country_code
